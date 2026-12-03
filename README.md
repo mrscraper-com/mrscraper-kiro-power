@@ -1,8 +1,8 @@
 # MrScraper power for Kiro
 
 MrScraper connects [Kiro](https://kiro.dev) to a hosted MCP server for
-retrieving public web pages as HTML, Markdown, or screenshots, Google
-discovery, and account usage. The power also includes three skills that help
+retrieving public web pages as HTML, Markdown, screenshots, brand data, or
+structured JSON, web search, and account usage. The power also includes three skills that help
 the agent choose the right workflow and keep raw page content.
 
 The power follows the [Agent Plugins](https://agent-plugins.org/) 1.0.0
@@ -17,7 +17,7 @@ format that Kiro uses for [powers](https://kiro.dev/docs/powers/).
   registration. This repository stores no credentials.
 - Skills: `mrscraper`, `mrscraper-fetch`, and `mrscraper-serp`.
 - Activation keywords such as `scrape`, `scraping`, `web scraping`, `crawl`,
-  `serp`, `google search`, and `mrscraper`.
+  `serp`, `web search`, `extract data`, and `mrscraper`.
 
 ## Requirements
 
@@ -32,7 +32,8 @@ format that Kiro uses for [powers](https://kiro.dev/docs/powers/).
 In the Kiro IDE:
 
 1. Open the **Powers** panel and select **Add Custom Power**.
-2. Select **Import power from GitHub**.
+2. Select **Import power from a repository URL** (**Import power from GitHub**
+   before Kiro IDE 1.4.236).
 3. Enter `https://github.com/mrscraper-com/mrscraper-kiro-power` and select
    **Install**.
 
@@ -49,26 +50,39 @@ tokens. Never paste OAuth tokens or API keys into the chat.
 The power's server, `power-mrscraper-mrscraper`, then exposes these tools.
 If it does not connect, check Output > **Kiro - MCP Logs** in the Kiro panel.
 
-| Tool | Purpose |
+| Tool | Description |
 | --- | --- |
-| `scraperAPI` | Retrieve a known page as HTML, Markdown, a screenshot, or a combination. |
-| `webSearch` | Discover public pages through Google. |
-| `status` | Inspect subscription status, token usage, and remaining tokens. |
+| `status` | Return the raw account status API response without summarizing, redacting body fields, or adding calculated fields. |
+| `scrapeHtml` | Retrieve the raw HTML of a page. Browser rendering is optional. |
+| `scrapeMarkdown` | Retrieve a page as clean Markdown. Browser rendering is optional. |
+| `getScreenshot` | Capture a base64 PNG screenshot of the full page, the first viewport, or a custom viewport. Browser rendering is always enabled. |
+| `scrapeBrand` | Extract a website's colors, typography, logos, and social links as JSON. |
+| `scrapeJson` | Extract structured JSON from a page using a natural-language prompt. |
+| `webSearch` | Search the web and return ranked results with titles, URLs, descriptions, and sources. |
 
-The OAuth scopes are `scrape:read` (`scraperAPI` and `webSearch`) and
+The OAuth scopes are `scrape:read` (the six scraping and search tools) and
 `account:read` (`status`). Revoke access at any time under Connected
 applications in your MrScraper account.
+
+`status`, `scrapeBrand`, and `webSearch` only read data. `scrapeHtml`,
+`scrapeMarkdown`, `getScreenshot`, and `scrapeJson` also save every result to
+your MrScraper dashboard. All six scraping and search tools use tokens from
+your plan.
 
 ## Try it
 
 Select **Try power** in the Powers panel, or ask in a Kiro chat:
 
 ```text
-Scrape https://www.scrapethissite.com/pages/simple/ and list the five most populous countries.
+Retrieve https://www.scrapethissite.com/pages/simple/ as Markdown and list the five most populous countries.
 ```
 
 ```text
-Use Google search to find the official documentation for Playwright locators, then summarize the top result.
+Search the web for the official documentation for Playwright locators, then summarize the top result.
+```
+
+```text
+Extract the product names and prices from https://example.com as JSON.
 ```
 
 ```text
@@ -80,10 +94,11 @@ Kiro asks for approval before it runs MCP tools unless you have trusted them.
 ## Retrieve-first routing
 
 When a public URL is already known, the skills direct the agent to retrieve it
-with `scraperAPI` first and treat the raw response as the source of truth. The
-agent can then read, summarize, compare, or derive structured output locally
-without losing details. When no URL is known, `webSearch` finds candidate pages
-first. For many pages with the same layout, the agent retrieves a few samples,
+with `scrapeMarkdown` or `scrapeHtml` first and treat the raw response as the
+source of truth. The agent can then read, summarize, compare, or derive
+structured output locally without losing details, or use `scrapeJson` when
+MrScraper should extract the fields. When no URL is known, `webSearch` finds
+candidate pages first. For many pages with the same layout, the agent retrieves a few samples,
 writes one local extractor, and applies it to every saved response.
 
 ## Older Kiro versions
@@ -115,7 +130,9 @@ workspace MCP config (JSON)**.
 
 `oauthScopes` asks for MrScraper's own scopes instead of Kiro's default
 OpenID scopes. Kiro reconnects when you save the file and then opens the
-consent page as described above.
+consent page as described above. To let the tools that only read data run
+without a prompt, add `"autoApprove": ["status", "scrapeBrand", "webSearch"]`
+to the entry.
 
 ### API key fallback
 
@@ -153,8 +170,8 @@ cp -R mrscraper-kiro-power/skills/* ~/.kiro/skills/
 
 ## Data and permissions
 
-The power sends MCP tool inputs, including target URLs and search queries, to
-MrScraper's hosted service. Page responses and tool results are then available
+The power sends MCP tool inputs, including target URLs, search queries, and
+any cookies you supply, to MrScraper's hosted service. Page responses and tool results are then available
 to the agent for the requested task. Use it only with public or otherwise
 authorized content, and follow the target site's requirements.
 

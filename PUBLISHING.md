@@ -16,10 +16,12 @@ submission.
       data.
 - [ ] Confirm the GitHub validation workflow passes.
 - [ ] In a current Kiro IDE, install the power with **Add Custom Power** >
-      **Import power from GitHub** and the repository URL. Confirm that Kiro
+      **Import power from a repository URL** (**Import power from GitHub**
+      before 1.4.236) and the repository URL. Confirm that Kiro
       offers one power, `mrscraper`, and not `legacy/` as a second one.
 - [ ] Complete the OAuth sign-in and confirm that `power-mrscraper-mrscraper`
-      exposes `scraperAPI`, `webSearch`, and `status`. The power cannot set
+      exposes `status`, `scrapeHtml`, `scrapeMarkdown`, `getScreenshot`,
+      `scrapeBrand`, `scrapeJson`, and `webSearch`. The power cannot set
       OAuth scopes, so Kiro may request its defaults (`openid`, `email`,
       `profile`, `offline_access`). If sign-in fails with `invalid_scope`, or a
       tool returns `403 insufficient_scope`, stop: the authorization server has
@@ -34,11 +36,15 @@ submission.
 Smoke-test prompts:
 
 ```text
-Scrape https://www.scrapethissite.com/pages/simple/ and list the five most populous countries.
+Retrieve https://www.scrapethissite.com/pages/simple/ as Markdown and list the five most populous countries.
 ```
 
 ```text
-Use Google search to find the official documentation for Playwright locators.
+Search the web for the official documentation for Playwright locators.
+```
+
+```text
+Extract the product names and prices from https://example.com as JSON.
 ```
 
 ```text
@@ -63,7 +69,7 @@ Kiro's requirements and where this repository meets them:
 | Requirement | Where |
 | --- | --- |
 | Complete, tested, and working | Release gate above |
-| Unique, specific use case | Web scraping and Google discovery; no scraping power is listed |
+| Unique, specific use case | Web scraping, data extraction, and web search; no scraping power is listed |
 | MCP servers not in beta or preview | `https://mcp.mrscraper.com/mcp` is generally available |
 | `plugin.json` with `$schema`, `name`, `version`, `description`, `author.name`, `keywords`, `license` | `plugin.json` |
 | README links to a privacy policy and gives a support contact | README > Data and permissions, Support and security |
@@ -76,7 +82,7 @@ Form values:
 | Organization | MrScraper |
 | Use case | Web scraping and search |
 | Repository | `https://github.com/mrscraper-com/mrscraper-kiro-power` |
-| Domain | Retrieving public web pages as HTML, Markdown, or screenshots, and Google search discovery, through MrScraper's hosted MCP server with OAuth |
+| Domain | Retrieving public web pages as HTML, Markdown, screenshots, brand data, or structured JSON, and web search, through MrScraper's hosted MCP server with OAuth |
 
 Kiro contacts the submitter if the power fits the registry. When it is listed,
 install it from [kiro.dev/powers](https://kiro.dev/powers) with **Add to

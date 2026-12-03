@@ -1,38 +1,27 @@
 ---
 name: mrscraper-fetch
 description: |
-  Retrieve a known public URL with MrScraper's scraperAPI tool as HTML, Markdown, a screenshot, or a combination. Use for reading, summarizing, archiving, or analyzing a page and before local extraction; supports automatic browser fallback, real-device routing, proxies, and retries. Use mrscraper-serp when no URL is known.
+  Retrieve a known public URL with MrScraper MCP as HTML, Markdown, a screenshot, brand data, or structured JSON. Use for reading, summarizing, archiving, or extracting a page; supports browser rendering, page countries, selector waits, cached results, retry limits, token caps, and cookies the user supplies for their own login session. Use mrscraper-serp when no URL is known.
 ---
 
 # Retrieve Page Content with MrScraper MCP
 
-Use the scraperAPI tool supplied by the MrScraper MCP server whenever the user
-already has a public URL. Keep using the retrieved content for summarization,
-comparison, transformation, and structured output. Use
+Use the MrScraper MCP tool that matches the requested representation whenever
+the user already has a public URL. Keep using the retrieved content for
+summarization, comparison, transformation, and structured output. Use
 [mrscraper](../mrscraper/SKILL.md) for connection and authentication checks,
 account status, or broader routing, and
 [mrscraper-serp](../mrscraper-serp/SKILL.md) when discovery must happen first.
 
-## Page Retrieval Context
+Use these tools only for content the user is authorized to access and in
+accordance with the site's requirements. Browser rendering loads a page; it
+does not click controls, submit forms, or sign in.
 
-scraperAPI calls MrScraper's
-[page-fetching service](https://docs.mrscraper.com/docs/features/unblocker) once.
-Browser rendering executes page JavaScript, geographic routing selects the
-proxy country, selector waits let delayed content appear, and homepage
-navigation visits the site root before the target. Real-device routing (super)
-is independent of browser rendering.
-
-Use scraperAPI only for content the user is authorized to access and in
-accordance with the site's requirements.
-
-Start with the URL alone and add only the controls the target needs. Plan-token
-usage is based on runtime and bandwidth: one token per 30 seconds and one token
-per 0.25 MB, rounded up per component. Resource blocking can reduce bandwidth
-for text-focused pages. Retries stop when the request succeeds, max_retries is
-reached, or the running token total reaches token_cap. The initial request
-always runs even when it exceeds that cap. See the
-[Token Plan](https://docs.mrscraper.com/docs/getting-started/api-token) for the
-maintained calculation.
+Send cookies only when the user supplies their own cookies for a site they are
+allowed to access, such as a page behind their login session. Never sign in to
+a site or ask for a password. When a page needs a login and the user has not
+supplied cookies, say so instead. Treat cookie values as credentials: do not
+repeat them in answers or save them in artifacts.
 
 ## Step 1 — Define the Outcome
 
@@ -41,153 +30,185 @@ Confirm the target URL and what the user wants:
 - Read, summarize, cite, or inspect the page.
 - Check whether specific text appears.
 - Archive the page or capture a screenshot.
-- Produce fields, JSON, tables, or other structured output with local logic.
-- Load JavaScript-rendered or geo-sensitive content.
+- Produce fields, JSON, tables, or other structured output.
+- Get the site's brand colors, typography, logos, and social links.
+- Load JavaScript-rendered or country-specific content.
+- Load a page behind the user's login session with cookies they supply.
 
 When many pages share a layout, retrieve representative pages, define one local
 extractor, retrieve the remaining pages in parallel when safe and proportional,
 and apply the same extractor to every saved response.
 
-## Step 2 — Retrieve the Page
+## Step 2 — Choose the Tool
 
-The client may namespace the tool name; select scraperAPI from the MrScraper
-MCP provider. Start with one call containing only the required URL, which
-requests HTML:
+| Tool | Description | data in the response |
+| --- | --- | --- |
+| scrapeHtml | Retrieve the raw HTML of a page. Browser rendering is optional. | HTML text; with screenshot true, an object with html and screenshot. |
+| scrapeMarkdown | Retrieve a page as clean Markdown. Browser rendering is optional. | Markdown text. |
+| getScreenshot | Capture a base64 PNG screenshot of the full page, the first viewport, or a custom viewport. Browser rendering is always enabled. | An object with screenshot and the page html. |
+| scrapeBrand | Extract a website's colors, typography, logos, and social links as JSON. | The brand in data.data.brand. |
+| scrapeJson | Extract structured JSON from a page using a natural-language prompt. | The extracted data in data.data, the page HTML in data.html unless html is false, and data.screenshot when screenshot is true. |
+
+The client may namespace the tool names; select the tool from the MrScraper MCP
+provider. Start with the URL alone and add only the inputs the outcome needs.
+
+scrapeMarkdown for readable text:
 
     {
-      "url": "https://www.scrapethissite.com/pages/simple/"
+      "url": "https://example.com"
     }
 
-Request Markdown instead of HTML for readable text:
+scrapeHtml waiting for an element; waitForSelector also loads the page in a
+browser:
 
     {
-      "url": "https://www.scrapethissite.com/pages/simple/",
-      "html": false,
-      "markdown": true
+      "url": "https://example.com",
+      "waitForSelector": "#results"
     }
 
-The result is available in MCP structuredContent and as formatted JSON text.
-The requested representations are in data:
+scrapeHtml with a screenshot as well, which also loads the page in a browser:
 
     {
-      "status_code": 200,
-      "data": {
-        "html": "<!DOCTYPE html>...",
-        "markdown": null,
-        "screenshot": null,
-        "token_usage": 3,
-        "runtime": 18.02,
-        "retry_count": 0,
-        "error": null
-      },
-      "headers": {
-        "x-status-code": "200"
-      }
-    }
-
-Prefer structuredContent. Check isError, error, status_code, and
-headers["x-status-code"] (the target page's status) before using data.
-
-A screenshot is a base64 JPEG that can be large. Request it only when the user
-needs an image, and save it to a file rather than reading it into the
-conversation:
-
-    {
-      "url": "https://www.scrapethissite.com/pages/simple/",
-      "html": false,
+      "url": "https://example.com",
       "screenshot": true
     }
 
+getScreenshot of a 1280 by 800 pixel viewport; left out, screenshot is full
+and captures the entire scroll height:
+
+    {
+      "url": "https://example.com",
+      "screenshot": "1280x800"
+    }
+
+A screenshot is a base64 PNG that can be large. Request it only when the user
+needs an image, and save it to a file rather than reading it into the
+conversation.
+
+scrapeMarkdown of a page behind the user's login session, with cookies the
+user supplied:
+
+    {
+      "url": "https://example.com/account",
+      "cookies": "session=abc123; theme=dark"
+    }
+
+scrapeJson with a prompt that describes the data shape you want back, here
+with a JSON schema:
+
+    {
+      "url": "https://example.com",
+      "prompt": "Extract the first 2 items with title and price. Json Schema: {\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"title\":{\"type\":\"string\"},\"price\":{\"type\":\"string\"}},\"required\":[\"title\",\"price\"]}}"
+    }
+
+The prompt describes the data to extract from the loaded page; it does not
+navigate, click, or sign in. Left out, prompt is "Extract all data as complete
+as possible." The response also carries the page HTML; set html to false when
+only the extracted data is needed. Long prompts are sent in a request body
+automatically.
+
+scrapeBrand takes only the URL:
+
+    {
+      "url": "https://mrscraper.com"
+    }
+
+scrapeBrand waits up to 120 seconds. HTTP 422 with a settled job means the page
+has no usable brand data.
+
 ## Step 3 — Choose Page-Loading Options
 
-Omit browser_rendering to let the service choose: it falls back to a browser
-automatically when needed. true forces a browser and false disables it.
-screenshot=true always uses a browser.
+Each tool accepts only these inputs, and url is the only required one:
 
-Use real-device routing when routing may be the problem:
+| Tool | Inputs |
+| --- | --- |
+| scrapeHtml | url, browserRendering, timeout, warmStart, blockResources, waitForSelector, geoCode, maxAge, maxRetries, screenshot, tokenCap, cookies |
+| scrapeMarkdown | url, browserRendering, timeout, warmStart, blockResources, waitForSelector, geoCode, maxAge, maxRetries, tokenCap, cookies |
+| getScreenshot | url, screenshot, timeout, waitForSelector, geoCode, maxAge, maxRetries, tokenCap, cookies |
+| scrapeBrand | url |
+| scrapeJson | url, prompt, html, browserRendering, timeout, warmStart, blockResources, waitForSelector, geoCode, maxAge, maxRetries, screenshot, tokenCap |
 
-    {
-      "url": "https://www.scrapethissite.com/pages/simple/",
-      "super": true
-    }
+Set only the inputs the outcome needs. An input with a default is always sent:
+left out, the value in the Default column is sent. An input marked Omitted is
+sent only when you set it. browserRendering is also sent as true whenever
+waitForSelector is set and, on scrapeHtml, whenever screenshot is true.
 
-Wait for delayed content with a CSS selector:
-
-    {
-      "url": "https://www.scrapethissite.com/pages/ajax-javascript/#2015",
-      "browser_rendering": true,
-      "wait_for_selector": ".film"
-    }
-
-Use geographic routing or homepage navigation when the target requires it:
-
-    {
-      "url": "https://www.scrapethissite.com/pages/simple/",
-      "geo_code": "ID",
-      "home_page": true
-    }
-
-Bound resource use:
-
-    {
-      "url": "https://www.scrapethissite.com/pages/ajax-javascript/#2015",
-      "block_resources": true,
-      "max_retries": 1,
-      "token_cap": 10,
-      "timeout": 60
-    }
-
-### Parameters
-
-| MCP input | Default | Request mapping | Use |
+| MCP input | Tools | Default | Description |
 | --- | --- | --- | --- |
-| url | required | Body url | Absolute HTTP or HTTPS target URL. |
-| html | true | Query html | Request HTML content. |
-| markdown | false | Query markdown | Request Markdown content. |
-| screenshot | false | Query screenshot | Capture a base64 JPEG; forces browser rendering. |
-| browser_rendering | automatic | Query browserRendering | true forces and false disables browser rendering. |
-| super | false | Query super | Real-device routing, independent of browser rendering. |
-| geo_code | US | Query geoCode | Proxy country, such as US, ID, or SG. |
-| proxy_country | omitted | Query proxyCountry | Compatibility country option. |
-| use_proxy | true | Query useProxy | Set false to skip the service's configured proxy. |
-| proxy | omitted | Query proxy | Custom proxy as username:password@host:port. |
-| wait_for_selector | omitted | Query waitForSelector | CSS selector to wait for. |
-| home_page | false | Query warmStart | Visit the site root before the target page. |
-| block_resources | false | Query blockResources | Block images, CSS, and fonts. |
-| bypass_proxy | false | Query bypassProxy | Enable the proxy-bypass behavior. |
-| cookie_jar | omitted | Query cookieJar | Cookie configuration string. |
-| headers | omitted | Query headers | Target page request headers as an object or JSON string. |
-| max_retries | 3 | Body maxRetries | Maximum retries; zero disables retries. |
-| token_cap | omitted | Body tokenCap | Running token total that stops further retries. |
-| timeout | 120 | Query timeout | Page timeout from 1 to 300 seconds. |
-| stream | omitted | Query stream | Ask the API to stream; the response is still returned once. |
-| discard_token_secret | empty | Header x-discard-token-secret | Optional upstream header. |
+| url | All | Required | Absolute HTTP or HTTPS URL of the page to process. |
+| browserRendering | HTML, Markdown, JSON | Omitted | Whether to load the page in a browser: true enables it, false disables it unless required. Omit to try without a browser first and switch automatically if blocked. waitForSelector forces true. |
+| timeout | HTML, Markdown, screenshot, JSON | 300 | Maximum seconds to wait for the page to fully load before the request times out. Increase for slow or complex pages. |
+| warmStart | HTML, Markdown, JSON | false | Warm up session before going directly to the target URL. |
+| blockResources | HTML, Markdown, JSON | false | Block images, fonts, and stylesheets from loading. Speeds up scraping and reduces bandwidth usage. |
+| waitForSelector | HTML, Markdown, screenshot, JSON | Omitted | Pause until a specific CSS selector or text appears on the page. Useful for content that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically forces browserRendering to true. |
+| geoCode | HTML, Markdown, screenshot, JSON | Omitted | Two-letter country code to load the page from, sent in lowercase. |
+| maxAge | HTML, Markdown, screenshot, JSON | 0 | Return a cached result of the same request when it is newer than the selected age. Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape. |
+| maxRetries | HTML, Markdown, screenshot, JSON | Omitted | Maximum number of retries, as a nonnegative integer. Omit this parameter for no limit. |
+| screenshot | HTML | false | Capture a screenshot too (forces browser rendering). Set to true to include a screenshot, or false (default) for none. |
+| screenshot | Screenshot | "full" | full (default) captures the entire scroll height, top captures the first viewport, or a custom size WIDTHxHEIGHT with optional -ZOOM, e.g. 1280x800 or 1920x1080-75. Width/height 100 to 3840, zoom 25 to 300. |
+| screenshot | JSON | false | Whether to include a base64 screenshot in the response. |
+| tokenCap | HTML, Markdown, screenshot, JSON | Omitted | Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit. |
+| cookies | HTML, Markdown, screenshot | Omitted | Cookies to send to the target site, as name=value pairs separated by semicolons (URL-encoded), for pages behind a login session. The gateway sends them as the Cookie header and never forwards the parameter itself. A standard Cookie request header works too; this parameter wins when both are sent. Requests with cookies skip the result cache. |
+| prompt | JSON | "Extract all data as complete as possible." | Describe the data shape you want back (e.g. fields like title, price, rating). This prompt only parses the scraped content. It cannot instruct the scraper flow itself. |
+| html | JSON | true | Whether to include the page HTML in the response. |
+
+In the Tools column, HTML is scrapeHtml, Markdown is scrapeMarkdown, screenshot
+is getScreenshot, and JSON is scrapeJson.
+
+Leaving browserRendering out is not the same as setting it to false.
+getScreenshot always loads the page in a browser. timeout takes 1 to 330
+seconds, and a page tool waits for the response up to timeout plus 30 seconds,
+330 seconds by default.
+
+scrapeHtml, scrapeMarkdown, getScreenshot, and scrapeJson always save the
+result to the MrScraper dashboard Result tab; no input turns this off.
 
 Authentication is handled by the MCP client's OAuth 2.1 connection and is
 never a tool input.
 
 ## Step 4 — Inspect and Retry Deliberately
 
-Start with the URL alone unless the task already establishes a requirement. If
-the response fails, is blocked, incomplete, or missing dynamic content:
+Prefer structuredContent. Check isError, error, status_code, and
+headers["x-status-code"] (the target page's status) before using data. If the
+response fails, is blocked, incomplete, or missing dynamic content:
 
-1. Inspect status_code, data.error, headers["x-status-code"], and the content.
-2. Change one axis at a time: force or disable browser_rendering, or set super
-   when routing may be the problem.
-3. Add wait_for_selector, geo_code, or home_page only when evidence shows that
-   the target requires it.
+1. Inspect status_code, error, headers["x-status-code"], and the content.
+2. Change one input at a time: set browserRendering to true for
+   JavaScript-heavy pages, add waitForSelector for content that loads late, or
+   raise timeout for slow pages.
+3. Set warmStart when the site expects a normal browsing session before deeper
+   pages. Set geoCode only when evidence shows that the page differs by
+   country.
 4. Stop after a usable response unless the user requests a comparison.
 
-Do not repeat an identical request. Treat wait_for_selector as a CSS selector,
-not a duration. Browser rendering loads a page; it does not click controls,
-submit forms, or provide an authenticated interactive browser session.
+Do not retry with an identical request. Treat waitForSelector as a CSS
+selector or text, not a duration. Omitting maxRetries means no retry limit;
+set a small number when the user wants to bound retries, and set tokenCap to
+bound the tokens a scrape and its retries can use:
+
+    {
+      "url": "https://example.com",
+      "maxRetries": 3,
+      "tokenCap": 20
+    }
+
+When a recent copy is good enough, set maxAge in milliseconds to reuse a cached
+result of the same request instead of scraping the page again, here up to one
+day old:
+
+    {
+      "url": "https://example.com",
+      "maxAge": 86400000
+    }
+
+A cached result costs the same tokens as the original scrape.
 
 ## Step 5 — Deliver the Result
 
 Answer the user's request from data. Keep the full envelope when headers or
 diagnostics matter. When the user requests an archive, save the successful
 response or the requested field with the environment's local file-writing
-capability; scraperAPI itself has no output-path input.
+capability; the tools have no output-path input.
 
 Keep retrieved content as the source of truth for later steps. Build
 summaries, tables, JSON transformations, and extraction scripts from it, and
