@@ -1,98 +1,71 @@
 ---
 name: mrscraper-serp
 description: |
-  Discover public pages through Google with MrScraper's webSearch tool using a search query or Google search URL. Use when no target URL is known or the user asks to inspect Google results. After discovery, retrieve selected pages with mrscraper-fetch.
+  Discover public pages through web search with MrScraper's webSearch tool. Use when no target URL is known or the user asks to inspect web search results. After discovery, retrieve selected pages with mrscraper-fetch.
 ---
 
 # Discover Pages with MrScraper MCP Web Search
 
 Use the webSearch tool supplied by the MrScraper MCP server when a task begins
-with a search query rather than a known target URL. Use
+with a search query rather than a known target URL. webSearch: Search the web
+and return ranked results with titles, URLs, descriptions, and sources. Use
 [mrscraper](../mrscraper/SKILL.md) for connection troubleshooting, account
 status, or broader routing.
 
 ## Step 1 — Build the Query
 
-Include the important entity, attribute, location, or date in url, and set
-raw=false to receive parsed results:
+Pass the query text in query. Include the important entity, attribute,
+location, or date:
 
     {
-      "url": "web scraping best practices",
-      "raw": false
+      "query": "web scraping best practices"
     }
 
-The input can also be a complete Google search URL:
+## Step 2 — Set the Country and Result Count
+
+Set country to a two-letter country code when results must come from one
+country:
 
     {
-      "url": "https://www.google.com/search?q=web+scraping&gl=us&hl=en&start=20",
-      "raw": false
+      "query": "running shoes",
+      "country": "id"
     }
 
-For a Google URL, the tool reads q, gl, hl, and start. Explicit region,
-language, and page inputs take precedence.
-
-## Step 2 — Set Locale and Pagination
-
-Set both country and language when results must match a locale:
+The search requests 10 results unless numResults asks for more, up to 100. Set
+numResults only when the user needs broader coverage:
 
     {
-      "url": "running shoes",
-      "raw": false,
-      "region": "id",
-      "language": "id",
-      "page": 2
-    }
-
-Start with the first page unless the user requests broader coverage. Inspect
-the current page before requesting another.
-
-## Step 3 — Choose the Output
-
-raw defaults to true, which returns result-page HTML as the Python SDK does.
-Set raw=false for parsed JSON; organic results are in data.data.organic, next
-to sections such as people_also_ask and pagination.
-
-Request result-page HTML when the page itself is needed:
-
-    {
-      "url": "iphone 17"
-    }
-
-Use JavaScript rendering for dynamic result features such as AI Overview:
-
-    {
-      "url": "what is web scraping",
-      "raw": false,
-      "render_js": true
+      "query": "site:example.com documentation",
+      "country": "id",
+      "numResults": 20
     }
 
 ### Parameters
 
-| MCP input | Default | Request mapping | Use |
-| --- | --- | --- | --- |
-| url | required | Body query | Search query or complete Google search URL. |
-| raw | true | Body format=html | Return result-page HTML; set false to use format. |
-| format | json | Body format | json or html when raw=false. |
-| region | URL value or omitted | Body region | Google result country, such as us or id. |
-| language | URL value or omitted | Body language | Google result language, such as en or id. |
-| page | URL value or omitted | Body page | Positive, one-based results page. |
-| render_js | false | Body renderJs | Render JavaScript-dependent result features. |
-| timeout | 600 | MCP upstream deadline | Maximum wait in seconds; not sent in the search body. |
+| MCP input | Default | Description |
+| --- | --- | --- |
+| query | Required | Search query text, trimmed before sending, containing 1 to 1000 characters. |
+| country | Omitted | Two-letter country code to search from, sent in lowercase. |
+| numResults | 10 | Number of search results to request, as an integer from 10 to 100. Fewer results may be returned. |
 
-Authentication is handled by the MCP client's OAuth 2.1 connection and is
-never a tool input.
+numResults is always sent: left out, 10 is sent. country, marked Omitted, is
+sent only when you set it.
 
-## Step 4 — Inspect the Results
+A search waits up to 120 seconds. Authentication is handled by the MCP client's
+OAuth 2.1 connection and is never a tool input.
+
+## Step 3 — Inspect the Results
 
 The complete response envelope is available in MCP structuredContent and as
 formatted JSON text. Prefer structuredContent. Check isError, error, and
-status_code before using data.
+status_code before using data. The results are a ranked list in data.data;
+each result has rank, title, url, description, and source.
 
 When the user requests a search artifact, save the successful data or full
 envelope with local file-writing capability; webSearch has no output-path
 input.
 
-## Step 5 — Continue with Relevant URLs
+## Step 4 — Continue with Relevant URLs
 
 Select only URLs relevant to the user's goal, then load
 [mrscraper-fetch](../mrscraper-fetch/SKILL.md) to retrieve and inspect each
@@ -102,15 +75,10 @@ Run independent follow-up URLs in parallel when the environment supports safe
 parallel execution. Keep the number of pages proportional to the requested
 coverage. If the user only requested URL discovery, stop after the search.
 
-## Step 6 — Handle Weak or Missing Results
+## Step 5 — Handle Weak or Missing Results
 
-- Set both region and language when the locale is wrong.
+- Set country when the results come from the wrong country.
 - Rewrite noisy queries around the important entity, attribute, and location.
-- Request another result page only after checking the current page.
-- Retry once with render_js=true when a dynamic result feature is required.
-- Increase timeout when the MCP request deadline is too short.
+- Raise numResults only after checking the first results.
 - Use [mrscraper](../mrscraper/SKILL.md) when the connection or authentication
   fails.
-
-webSearch is for public Google discovery, not for discovering URLs within one
-known site.
